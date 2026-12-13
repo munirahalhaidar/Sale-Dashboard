@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sales dashboard, January 2026</title>
+<meta name="claude:search" content="Interactive sales dashboard built from a 20-transaction retail sales sample covering electronics, furniture and stationery across Riyadh, Jeddah, Makkah and Dammam in January 2026. Upload your own CSV to replace the data, filter by category and region, switch between total sales and net revenue, and explore six Chart.js charts: daily trend, category share, cost versus net by region, top products, profit margin and volume versus price.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>window.Chart||document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"><\/script>')</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{--bg:#F2F5F3;--panel:#FFFFFF;--ink:#14211D;--mute:#5B6B66;--line:#DCE4E0;--c1:#0E6B63;--c2:#C98516;--c3:#8A4A7A;--c4:#2F6FB3;--c5:#B5483A;--c6:#6B7D2A;--cost:#9FB0AA;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1715;--panel:#17221F;--ink:#E8F0ED;--mute:#93A59F;--line:#2A3A35;--c1:#3CB5A8;--c2:#E8B04E;--c3:#C27FB1;--c4:#6FA8E6;--c5:#E0806F;--c6:#A9BE5C;--cost:#5F736D;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0F1715;--panel:#17221F;--ink:#E8F0ED;--mute:#93A59F;--line:#2A3A35;--c1:#3CB5A8;--c2:#E8B04E;--c3:#C27FB1;--c4:#6FA8E6;--c5:#E0806F;--c6:#A9BE5C;--cost:#5F736D;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,.kpi b{font-family:"Bricolage Grotesque",Manrope,system-ui,sans-serif;letter-spacing:-.01em}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;max-width:1440px;margin:0 auto;padding:24px}
+aside{position:sticky;top:24px;align-self:start;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+aside h1{font-size:21px;line-height:1.2;margin:0 0 4px}
+aside p{margin:0 0 18px;color:var(--mute);font-size:13px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:13px;margin-bottom:8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:transparent;color:var(--mute);font:500 13px Manrope,system-ui,sans-serif;padding:6px 11px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--dot,var(--mute))}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,.reset:focus-visible{outline:2px solid var(--c1);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg .chip{border:0;border-radius:0;justify-content:center}
+.reset{width:100%;margin-top:4px;padding:9px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:700 13px Manrope,system-ui,sans-serif;cursor:pointer}
+.reset:hover{background:var(--bg)}
+.msg{margin:8px 0 0;font-size:12px;color:var(--mute)}
+.up{margin:0 0 6px}
+main{min-width:0}
+.note{font:600 clamp(18px,2.2vw,24px)/1.3 "Bricolage Grotesque",Manrope,sans-serif;margin:2px 0 18px;max-width:46ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi span{display:block;color:var(--mute);font-size:13px}
+.kpi b{font-size:26px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.card h2{font-size:17px;margin:0}
+.card p{margin:2px 0 12px;color:var(--mute);font-size:13px}
+.s4{grid-column:span 4}.s3{grid-column:span 3}.s2{grid-column:span 2}.s6{grid-column:span 6}
+.cv{position:relative;height:290px}
+.tall .cv{height:470px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mute);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+@media (max-width:1000px){.app{grid-template-columns:1fr;padding:16px}aside{position:static}.s4,.s3,.s2{grid-column:span 6}.tall .cv{height:420px}}
+@media (prefers-reduced-motion:reduce){.chip{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>Sales dashboard</h1>
+  <p id="sub"></p>
+  <fieldset><legend>Category</legend><div class="chips" id="fc"></div></fieldset>
+  <fieldset><legend>Region</legend><div class="chips" id="fr"></div></fieldset>
+  <fieldset><legend>Measure</legend>
+    <div class="seg"><button class="chip" data-m="sales" aria-pressed="true">Sales</button><button class="chip" data-m="net" aria-pressed="false">Net revenue</button></div>
+  </fieldset>
+  <fieldset><legend>Your data</legend>
+    <button class="reset up" id="up">Upload CSV</button><input type="file" id="file" accept=".csv,text/csv" hidden>
+    <button class="reset up" id="sample" hidden>Use sample data</button>
+    <p class="msg" id="msg" role="status" aria-live="polite">Needs TransactionDate, Product, Category, Region, Quantity, TotalCost, TotalPrice and NetRevenue columns.</p>
+  </fieldset>
+  <button class="reset" id="reset">Reset filters</button>
+</aside>
+<main>
+  <p class="note" id="note"></p>
+  <section class="kpis" id="kpis" aria-label="Key figures"></section>
+  <div class="grid">
+    <section class="card s4"><h2 id="t1"></h2><p>Which days drove the month?</p><div class="cv"><canvas id="c1"></canvas></div></section>
+    <section class="card s2"><h2 id="t2"></h2><p>Click a slice to focus on one category.</p><div class="cv"><canvas id="c2"></canvas></div></section>
+    <section class="card s3"><h2>Cost and net revenue by region</h2><p>Each bar is total sales. Click a bar to focus on a region.</p><div class="cv"><canvas id="c3"></canvas></div></section>
+    <section class="card s3"><h2 id="t4"></h2><p>The eight biggest products for the current filters.</p><div class="cv"><canvas id="c4"></canvas></div></section>
+    <section class="card s3 tall"><h2>Profit margin by product</h2><p>Net revenue as a share of sales.</p><div class="cv"><canvas id="c5"></canvas></div></section>
+    <section class="card s3 tall"><h2>Volume against unit price</h2><p>Bubble size shows net revenue; price axis is logarithmic.</p><div class="cv"><canvas id="c6"></canvas></div></section>
+    <section class="card s6"><h2>Transactions</h2><p id="tc"></p><div class="scroll"><table><thead><tr><th>Date</th><th>Product</th><th>Category</th><th>Region</th><th class="n">Qty</th><th class="n">Sales</th><th class="n">Net revenue</th><th class="n">Margin</th></tr></thead><tbody id="tb"></tbody></table></div></section>
+  </div>
+</main>
+</div>
+<script>
+if(typeof Chart==='undefined'){document.getElementById('note').textContent='Chart.js could not be loaded. Check your internet connection or disable any ad blocker, then reload. تعذر تحميل مكتبة الرسوم، تحقق من الاتصال بالإنترنت ثم أعد تحميل الصفحة.';throw new Error('Chart.js failed to load')}
+let D=[["TRX001","2026-01-02","Laptop","Electronics","Riyadh",2,5000,3500,7000,2000],["TRX002","2026-01-03","Headphones","Electronics","Jeddah",5,750,250,1250,500],["TRX003","2026-01-04","Office Chair","Furniture","Dammam",3,900,450,1350,450],["TRX004","2026-01-05","Desk","Furniture","Riyadh",2,1200,800,1600,400],["TRX005","2026-01-06","Smartphone","Electronics","Makkah",4,4000,1500,6000,2000],["TRX006","2026-01-07","Notebook","Stationery","Jeddah",20,200,15,300,100],["TRX007","2026-01-08","Printer","Electronics","Dammam",2,1000,700,1400,400],["TRX008","2026-01-09","Pen Set","Stationery","Riyadh",10,100,20,200,100],["TRX009","2026-01-10","Sofa","Furniture","Jeddah",1,2500,3500,3500,1000],["TRX010","2026-01-11","Tablet","Electronics","Makkah",3,2100,1000,3000,900],["TRX011","2026-01-12","Bookshelf","Furniture","Dammam",2,800,600,1200,400],["TRX012","2026-01-13","Marker Set","Stationery","Riyadh",15,150,18,270,120],["TRX013","2026-01-14","Monitor","Electronics","Jeddah",3,2400,1100,3300,900],["TRX014","2026-01-15","Dining Table","Furniture","Makkah",1,1800,2500,2500,700],["TRX015","2026-01-16","Calculator","Stationery","Dammam",8,320,60,480,160],["TRX016","2026-01-17","Keyboard","Electronics","Riyadh",6,600,180,1080,480],["TRX017","2026-01-18","Wardrobe","Furniture","Jeddah",1,2000,2800,2800,800],["TRX018","2026-01-19","Paper Pack","Stationery","Makkah",25,250,15,375,125],["TRX019","2026-01-20","Smartwatch","Electronics","Dammam",4,1600,650,2600,1000],["TRX020","2026-01-21","Coffee Table","Furniture","Riyadh",2,700,550,1100,400]]
+.map(a=>({id:a[0],date:a[1],prod:a[2],cat:a[3],reg:a[4],qty:a[5],cost:a[6],unit:a[7],sales:a[8],net:a[9]}));
+const SAMPLE=D;
+let CATS,REGS,CV;
+const PAL=['--c1','--c2','--c3','--c4','--c5','--c6'];
+function setData(rows,name){
+  D=rows.slice().sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  CATS=[...new Set(D.map(r=>r.cat))].sort();REGS=[...new Set(D.map(r=>r.reg))].sort();
+  CV={};CATS.forEach((c,i)=>CV[c]=PAL[i%PAL.length]);
+  sc=new Set(CATS);sr=new Set(REGS);
+  $('sub').textContent=D.length+' transactions, '+day(D[0].date)+' to '+day(D[D.length-1].date)+' ('+name+'). Click a chip or a chart segment to filter.';
+}
+const MN={sales:'Total sales',net:'Net revenue'};
+let sc,sr,metric='sales',charts={};
+const $=id=>document.getElementById(id);
+const V=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const cc=c=>V(CV[c]);
+const al=(h,on)=>on?h:h+'44';
+const f=n=>Math.round(n).toLocaleString('en-US');
+const sum=(a,k)=>a.reduce((s,r)=>s+r[k],0);
+const rowsBy=(uc,ur)=>D.filter(r=>(!uc||sc.has(r.cat))&&(!ur||sr.has(r.reg)));
+const day=d=>{const t=new Date(d+'T00:00:00');return isNaN(t)?d:t.toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+const isoDate=s=>{s=String(s||'').trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const t=new Date(s);if(isNaN(t))return s;const p=n=>String(n).padStart(2,'0');return t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())};
+const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function solo(set,all,v){
+  if(set.size===1&&set.has(v))all.forEach(x=>set.add(x));
+  else{set.clear();set.add(v)}
+  update();
+}
+function toggle(set,v){
+  if(set.has(v)){if(set.size>1)set.delete(v)}else set.add(v);
+  update();
+}
+function chips(el,list,set,dot){
+  el.innerHTML='';
+  list.forEach(v=>{
+    const b=document.createElement('button');b.className='chip';b.dataset.v=v;
+    b.innerHTML=(dot?'<i style="--dot:var('+CV[v]+')"></i>':'')+v;
+    b.onclick=()=>toggle(set,v);el.appendChild(b);
+  });
+}
+function mkChips(){chips($('fc'),CATS,sc,true);chips($('fr'),REGS,sr,false)}
+setData(SAMPLE,'sample data');mkChips();
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{metric=b.dataset.m;update()});
+$('reset').onclick=()=>{CATS.forEach(c=>sc.add(c));REGS.forEach(r=>sr.add(r));metric='sales';update()};
+
+function build(){
+  const D0=Chart.defaults;
+  D0.color=V('--mute');D0.borderColor=V('--line');
+  D0.font.family='Manrope,system-ui,sans-serif';D0.animation=false;
+  const base={responsive:true,maintainAspectRatio:false};
+  const noLeg={legend:{display:false}};
+  charts.trend=new Chart($('c1'),{type:'line',data:{labels:[],datasets:[{data:[],tension:.3,fill:true,pointRadius:4,pointHoverRadius:6,borderWidth:2.5}]},
+    options:{...base,spanGaps:true,plugins:{...noLeg,tooltip:{callbacks:{label:c=>MN[metric]+': '+f(c.parsed.y)}}},scales:{y:{beginAtZero:true,ticks:{callback:f}},x:{grid:{display:false}}}}});
+  charts.cat=new Chart($('c2'),{type:'doughnut',data:{labels:CATS,datasets:[{data:[],borderWidth:2}]},
+    options:{...base,cutout:'62%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>{const t=c.dataset.data.reduce((a,b)=>a+b,0);return c.label+': '+f(c.parsed)+' ('+(t?Math.round(c.parsed/t*100):0)+'%)'}}}},
+    onClick:(e,els)=>{if(els.length)solo(sc,CATS,CATS[els[0].index])}}});
+  charts.reg=new Chart($('c3'),{type:'bar',data:{labels:REGS,datasets:[{label:'Cost',data:[],borderRadius:4},{label:'Net revenue',data:[],borderRadius:4}]},
+    options:{...base,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>c.dataset.label+': '+f(c.parsed.y)}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,ticks:{callback:f}}},
+    onClick:(e,els)=>{if(els.length)solo(sr,REGS,REGS[els[0].index])}}});
+  charts.prod=new Chart($('c4'),{type:'bar',data:{labels:[],datasets:[{data:[],borderRadius:4}]},
+    options:{...base,indexAxis:'y',plugins:{...noLeg,tooltip:{callbacks:{label:c=>MN[metric]+': '+f(c.parsed.x)}}},scales:{x:{ticks:{callback:f}},y:{grid:{display:false}}}}});
+  charts.mar=new Chart($('c5'),{type:'bar',data:{labels:[],datasets:[{data:[],borderRadius:4}]},
+    options:{...base,indexAxis:'y',plugins:{...noLeg,tooltip:{callbacks:{label:c=>'Margin: '+c.parsed.x.toFixed(1)+'%'}}},scales:{x:{beginAtZero:true,ticks:{callback:v=>v+'%'}},y:{grid:{display:false}}}}});
+  charts.bub=new Chart($('c6'),{type:'bubble',data:{datasets:CATS.map(c=>({label:c,data:[]}))},
+    options:{...base,plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>{const p=c.raw;return p.name+': '+p.x+' units at '+f(p.y)+', net '+f(p.net)}}}},
+    scales:{x:{title:{display:true,text:'Units in transaction'},beginAtZero:true},y:{type:'logarithmic',title:{display:true,text:'Price per unit'},ticks:{callback:v=>[10,100,1000,10000].includes(v)?f(v):''}}}}});
+}
+
+function update(){
+  const rows=rowsBy(1,1),m=metric,S=sum(rows,'sales'),N=sum(rows,'net');
+  // controls
+  document.querySelectorAll('#fc .chip').forEach(b=>b.setAttribute('aria-pressed',sc.has(b.dataset.v)));
+  document.querySelectorAll('#fr .chip').forEach(b=>b.setAttribute('aria-pressed',sr.has(b.dataset.v)));
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  // KPIs and headline
+  const K=[['Total sales',f(S)],['Net revenue',f(N)],['Profit margin',S?(N/S*100).toFixed(1)+'%':'0%'],['Units sold',f(sum(rows,'qty'))],['Transactions',rows.length],['Average sale',rows.length?f(S/rows.length):'0']];
+  $('kpis').innerHTML=K.map(k=>'<div class="kpi"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>').join('');
+  const best=(list,key)=>list.map(x=>[x,sum(rows.filter(r=>r[key]===x),m)]).sort((a,b)=>b[1]-a[1])[0];
+  const bc=best(CATS,'cat'),br=best(REGS,'reg');
+  $('note').textContent=rows.length?bc[0]+' leads with '+Math.round(bc[1]/sum(rows,m)*100)+'% of '+MN[m].toLowerCase()+', and '+br[0]+' is the strongest region.':'No transactions match these filters.';
+  $('t1').textContent=MN[m]+' by day';$('t2').textContent=MN[m]+' by category';$('t4').textContent='Top products by '+MN[m].toLowerCase();
+  // 1 trend
+  const dates=[...new Set(D.map(r=>r.date))].sort();
+  charts.trend.data.labels=dates.map(day);
+  charts.trend.data.datasets[0].data=dates.map(d=>{const g=rows.filter(r=>r.date===d);return g.length?sum(g,m):null});
+  Object.assign(charts.trend.data.datasets[0],{borderColor:V('--c1'),backgroundColor:V('--c1')+'22',pointBackgroundColor:V('--c1')});
+  // 2 category
+  const rr=rowsBy(0,1);
+  Object.assign(charts.cat.data.datasets[0],{data:CATS.map(c=>sum(rr.filter(r=>r.cat===c),m)),backgroundColor:CATS.map(c=>al(cc(c),sc.has(c))),borderColor:V('--panel')});
+  // 3 region
+  const rc=rowsBy(1,0),R=charts.reg.data.datasets;
+  R[0].data=REGS.map(g=>sum(rc.filter(r=>r.reg===g),'cost'));R[1].data=REGS.map(g=>sum(rc.filter(r=>r.reg===g),'net'));
+  R[0].backgroundColor=REGS.map(g=>al(V('--cost'),sr.has(g)));R[1].backgroundColor=REGS.map(g=>al(V('--c1'),sr.has(g)));
+  // 4 top products
+  const top=[...rows].sort((a,b)=>b[m]-a[m]).slice(0,8);
+  charts.prod.data.labels=top.map(r=>r.prod);
+  Object.assign(charts.prod.data.datasets[0],{data:top.map(r=>r[m]),backgroundColor:top.map(r=>cc(r.cat))});
+  // 5 margin
+  const mg=[...rows].map(r=>({...r,mg:r.net/r.sales*100})).sort((a,b)=>b.mg-a.mg);
+  $('c5').parentElement.style.height=Math.max(470,mg.length*22+60)+'px';
+  charts.mar.data.labels=mg.map(r=>r.prod);
+  Object.assign(charts.mar.data.datasets[0],{data:mg.map(r=>+r.mg.toFixed(1)),backgroundColor:mg.map(r=>cc(r.cat))});
+  // 6 bubble
+  charts.bub.data.datasets.forEach((ds,i)=>{
+    const c=CATS[i];ds.backgroundColor=cc(c)+'AA';ds.borderColor=cc(c);
+    ds.data=rows.filter(r=>r.cat===c).map(r=>({x:r.qty,y:r.unit,r:4+Math.sqrt(r.net)/4,name:r.prod,net:r.net}));
+  });
+  Object.values(charts).forEach(c=>c.update());
+  // table
+  $('tc').textContent=rows.length+' of '+D.length+' transactions match'+(rows.length>200?'; showing the first 200.':'.');
+  $('tb').innerHTML=rows.slice(0,200).map(r=>'<tr><td>'+day(r.date)+'</td><td>'+r.prod+'</td><td><span class="tag" style="background:'+cc(r.cat)+'"></span>'+r.cat+'</td><td>'+r.reg+'</td><td class="n">'+r.qty+'</td><td class="n">'+f(r.sales)+'</td><td class="n">'+f(r.net)+'</td><td class="n">'+(r.net/r.sales*100).toFixed(1)+'%</td></tr>').join('');
+}
+function rebuild(){Object.values(charts).forEach(c=>c.destroy());build();update()}
+const msg=(t,e)=>{const m=$('msg');m.textContent=t;m.style.color=e?'var(--c5)':'var(--mute)'};
+const inp=$('file');
+$('up').onclick=()=>inp.click();
+$('sample').onclick=()=>{setData(SAMPLE,'sample data');mkChips();rebuild();msg('Back to the sample data.');$('sample').hidden=true};
+inp.onchange=()=>{
+  const file=inp.files[0];if(!file)return;
+  Papa.parse(file,{header:true,skipEmptyLines:true,
+    transformHeader:h=>h.replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[\s_]/g,''),
+    error:()=>msg('Could not read that file. Check that it is a CSV.',1),
+    complete:res=>{
+      const need=['transactiondate','product','category','region','quantity','totalcost','totalprice','netrevenue'];
+      const miss=need.filter(k=>!(res.meta.fields||[]).includes(k));
+      if(miss.length){msg('Missing columns: '+miss.join(', ')+'.',1);return}
+      const num=v=>parseFloat(String(v).replace(/[,\s]/g,''));
+      let bad=0;const out=[];
+      res.data.forEach((o,i)=>{
+        const qty=num(o.quantity),cost=num(o.totalcost),sales=num(o.totalprice),net=num(o.netrevenue);
+        if(![qty,cost,sales,net].every(isFinite)||qty<=0||sales<=0||!o.category||!o.region||!o.product){bad++;return}
+        out.push({id:o.transactionid||'R'+(i+1),date:isoDate(o.transactiondate),prod:o.product.trim(),cat:o.category.trim(),reg:o.region.trim(),qty,cost,unit:(o.priceperunit&&num(o.priceperunit))||sales/qty,sales,net});
+      });
+      if(!out.length){msg('No valid rows found. Check that the number columns contain numbers.',1);return}
+      setData(out,file.name);mkChips();rebuild();
+      msg('Loaded '+out.length+' rows'+(bad?', skipped '+bad+' invalid.':'.'));
+      $('sample').hidden=false;
+    }});
+  inp.value='';
+};
+build();update();
+addEventListener('load',()=>setTimeout(()=>Object.values(charts).forEach(c=>c.resize()),200));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',rebuild);
+new MutationObserver(rebuild).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+</script>
+</body>
+</html>
